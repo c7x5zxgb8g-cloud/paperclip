@@ -129,6 +129,34 @@ export interface SwarmToolPolicySpec {
 export type SwarmToolPolicyRevisionSpecEnvelope =
   VersionedConfigEnvelope<SwarmToolPolicySpec>;
 
+export interface SwarmResolvedAgentSpec {
+  templateId: string;
+  templateRevisionId: string;
+  role: SwarmAgentTemplateRole;
+  manualRef: SwarmArtifactRef;
+  skillRefs: SwarmSkillRef[];
+  brainProfileRef: string;
+  sandboxProfileRef: string | null;
+  taskSlice: SwarmTaskSlice;
+  contextRefs: SwarmContextRef[];
+  outputContractRef: string;
+  checkpointPolicyRef: string;
+  checkpointRef?: string;
+  metadata?: Record<string, unknown>;
+}
+
+export type SwarmResolvedAgentSpecEnvelope =
+  VersionedConfigEnvelope<SwarmResolvedAgentSpec>;
+
+export interface SwarmResolvedToolPolicySpec {
+  sourcePolicyRevisionId: string;
+  effectivePolicy: SwarmToolPolicySpec;
+  requestedBudget?: SwarmRequestedBudget;
+}
+
+export type SwarmResolvedToolPolicyEnvelope =
+  VersionedConfigEnvelope<SwarmResolvedToolPolicySpec>;
+
 export interface SwarmExpectedArtifact {
   kind: string;
   description: string;

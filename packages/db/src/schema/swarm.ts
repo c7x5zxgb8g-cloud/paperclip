@@ -19,11 +19,12 @@ import type {
   SwarmProfileStatus,
   SwarmRevisionStatus,
   SwarmRiskLevel,
+  SwarmResolvedAgentSpecEnvelope,
+  SwarmResolvedToolPolicyEnvelope,
   SwarmTeamRunKind,
   SwarmTeamRunStatus,
   SwarmTemplateVisibility,
   SwarmToolPolicyRevisionSpecEnvelope,
-  VersionedConfigEnvelope,
 } from "@paperclipai/shared";
 import { companies } from "./companies.js";
 import { issues } from "./issues.js";
@@ -214,7 +215,7 @@ export const resolvedAgentSpecs = pgTable(
       .references(() => agentInstances.id, { onDelete: "cascade" }),
     templateRevisionId: uuid("template_revision_id").notNull().references(() => agentTemplateRevisions.id),
     toolPolicyRevisionId: uuid("tool_policy_revision_id").notNull().references(() => toolPolicyRevisions.id),
-    spec: jsonb("spec").$type<VersionedConfigEnvelope<Record<string, unknown>>>().notNull(),
+    spec: jsonb("spec").$type<SwarmResolvedAgentSpecEnvelope>().notNull(),
     contentHash: text("content_hash").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -234,7 +235,7 @@ export const resolvedToolPolicies = pgTable(
       .notNull()
       .references(() => agentInstances.id, { onDelete: "cascade" }),
     toolPolicyRevisionId: uuid("tool_policy_revision_id").notNull().references(() => toolPolicyRevisions.id),
-    policy: jsonb("policy").$type<VersionedConfigEnvelope<Record<string, unknown>>>().notNull(),
+    policy: jsonb("policy").$type<SwarmResolvedToolPolicyEnvelope>().notNull(),
     contentHash: text("content_hash").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
