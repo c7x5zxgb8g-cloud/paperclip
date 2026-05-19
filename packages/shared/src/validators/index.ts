@@ -134,6 +134,33 @@ export {
 } from "./agent.js";
 
 export {
+  swarmAgentTemplateRoleSchema,
+  versionedConfigEnvelopeSchema,
+  swarmArtifactRefSchema,
+  swarmSkillRefSchema,
+  swarmContextRefSchema,
+  swarmSpawnPolicySchema,
+  agentTemplateSpecSchema,
+  agentTemplateRevisionSpecSchema,
+  policyConditionSchema,
+  toolAccessRuleSchema,
+  filesystemPolicySchema,
+  networkPolicySchema,
+  secretAccessPolicySchema,
+  approvalPolicySchema,
+  budgetCeilingsSchema,
+  toolPolicySpecSchema,
+  toolPolicyRevisionSpecSchema,
+  expectedArtifactSchema,
+  taskSliceSchema,
+  requestedBudgetSchema,
+  spawnRequestSchema,
+  type AgentTemplateRevisionSpec,
+  type ToolPolicyRevisionSpec,
+  type SpawnRequest,
+} from "./swarm.js";
+
+export {
   createProjectSchema,
   updateProjectSchema,
   createProjectWorkspaceSchema,

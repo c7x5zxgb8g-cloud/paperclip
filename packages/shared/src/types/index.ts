@@ -88,6 +88,35 @@ export type {
   AdapterEnvironmentCheck,
   AdapterEnvironmentTestResult,
 } from "./agent.js";
+export type {
+  VersionedConfigEnvelope,
+  SwarmArtifactRef,
+  SwarmSkillRef,
+  SwarmContextRef,
+  SwarmSpawnPolicy,
+  SwarmAgentTemplateSpec,
+  SwarmAgentTemplateRevisionSpecEnvelope,
+  SwarmPolicyCondition,
+  SwarmToolAccessRule,
+  SwarmFilesystemPolicy,
+  SwarmNetworkPolicy,
+  SwarmSecretAccessPolicy,
+  SwarmApprovalPolicy,
+  SwarmSpawnPermissionPolicy,
+  SwarmBudgetCeilings,
+  SwarmToolPolicySpec,
+  SwarmToolPolicyRevisionSpecEnvelope,
+  SwarmExpectedArtifact,
+  SwarmTaskSlice,
+  SwarmRequestedBudget,
+  SwarmSpawnRequest,
+  SwarmAgentTemplate,
+  SwarmAgentTemplateRevision,
+  SwarmToolPolicyProfile,
+  SwarmToolPolicyRevision,
+  SwarmTeamRun,
+  SwarmAgentInstance,
+} from "./swarm.js";
 export type { AssetImage } from "./asset.js";
 export type { Project, ProjectCodebase, ProjectCodebaseOrigin, ProjectGoalRef, ProjectManagedByPlugin, ProjectWorkspace } from "./project.js";
 export type {

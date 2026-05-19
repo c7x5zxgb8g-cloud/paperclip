@@ -79,6 +79,88 @@ export const WORKSPACE_BRANCH_ROUTINE_VARIABLE = "workspaceBranch";
 export const MODEL_PROFILE_KEYS = ["cheap"] as const;
 export type ModelProfileKey = (typeof MODEL_PROFILE_KEYS)[number];
 
+export const SWARM_AGENT_TEMPLATE_ROLES = [
+  "root_orchestrator",
+  "team_orchestrator",
+  "worker",
+  "qa_orchestrator",
+  "qa_worker",
+] as const;
+export type SwarmAgentTemplateRole = (typeof SWARM_AGENT_TEMPLATE_ROLES)[number];
+
+export const SWARM_TEMPLATE_VISIBILITIES = ["global", "company", "project"] as const;
+export type SwarmTemplateVisibility = (typeof SWARM_TEMPLATE_VISIBILITIES)[number];
+
+export const SWARM_RISK_LEVELS = ["low", "medium", "high"] as const;
+export type SwarmRiskLevel = (typeof SWARM_RISK_LEVELS)[number];
+
+export const SWARM_REVISION_STATUSES = ["draft", "active", "deprecated"] as const;
+export type SwarmRevisionStatus = (typeof SWARM_REVISION_STATUSES)[number];
+
+export const SWARM_PROFILE_STATUSES = ["draft", "active", "deprecated", "archived"] as const;
+export type SwarmProfileStatus = (typeof SWARM_PROFILE_STATUSES)[number];
+
+export const SWARM_TEAM_RUN_KINDS = ["main", "qa"] as const;
+export type SwarmTeamRunKind = (typeof SWARM_TEAM_RUN_KINDS)[number];
+
+export const SWARM_TEAM_RUN_STATUSES = [
+  "queued",
+  "assembling",
+  "running",
+  "result_produced",
+  "qa_pending",
+  "accepted",
+  "rejected",
+  "failed",
+  "cancelled",
+  "expired",
+  "escalated",
+] as const;
+export type SwarmTeamRunStatus = (typeof SWARM_TEAM_RUN_STATUSES)[number];
+
+export const SWARM_AGENT_INSTANCE_STATUSES = [
+  "pending",
+  "assembling",
+  "running",
+  "checkpointed",
+  "completed",
+  "failed",
+  "killing",
+  "killed",
+  "expired",
+] as const;
+export type SwarmAgentInstanceStatus = (typeof SWARM_AGENT_INSTANCE_STATUSES)[number];
+
+export const SWARM_TOOL_RULE_MODES = ["allow", "deny", "approval_required"] as const;
+export type SwarmToolRuleMode = (typeof SWARM_TOOL_RULE_MODES)[number];
+
+export const SWARM_NETWORK_MODES = ["none", "allowlist", "open"] as const;
+export type SwarmNetworkMode = (typeof SWARM_NETWORK_MODES)[number];
+
+export const SWARM_APPROVAL_TRIGGERS = [
+  "high_risk_template",
+  "network_open",
+  "secret_access",
+  "external_write",
+  "publish_or_deploy",
+  "budget_increase",
+  "low_confidence_routing",
+] as const;
+export type SwarmApprovalTrigger = (typeof SWARM_APPROVAL_TRIGGERS)[number];
+
+export const SWARM_CONTEXT_REF_PROVIDERS = [
+  "paperclip",
+  "github",
+  "linear",
+  "s3",
+  "filesystem",
+  "plugin",
+] as const;
+export type SwarmContextRefProvider = (typeof SWARM_CONTEXT_REF_PROVIDERS)[number];
+
+export const SWARM_SKILL_REF_PROVIDERS = ["paperclip", "codex", "plugin", "filesystem"] as const;
+export type SwarmSkillRefProvider = (typeof SWARM_SKILL_REF_PROVIDERS)[number];
+
 export const AGENT_ICON_NAMES = [
   "bot",
   "cpu",
