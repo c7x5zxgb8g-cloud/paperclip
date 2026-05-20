@@ -322,3 +322,49 @@ export interface SwarmQaDecisionInput {
   artifactRefsReviewed: SwarmArtifactRef[];
   confidence: SwarmQaConfidence;
 }
+
+export interface SwarmTemplateSummary {
+  template: SwarmAgentTemplate;
+  activeRevision: SwarmAgentTemplateRevision | null;
+}
+
+export interface SwarmAgentInstanceSummary {
+  agentInstance: SwarmAgentInstance;
+  createdAt: string;
+  updatedAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  latestCheckpoint: SwarmAgentCheckpoint | null;
+  checkpointCount: number;
+}
+
+export interface SwarmAgentInstanceDetail extends SwarmAgentInstanceSummary {
+  resolvedAgentSpec: SwarmResolvedAgentSpecEnvelope | null;
+  resolvedToolPolicy: SwarmResolvedToolPolicyEnvelope | null;
+}
+
+export interface SwarmTeamRunAgentCounts {
+  total: number;
+  byStatus: Partial<Record<SwarmAgentInstanceStatus, number>>;
+}
+
+export interface SwarmTeamRunSummary {
+  teamRun: SwarmTeamRun;
+  createdAt: string;
+  updatedAt: string;
+  orchestratorInstance: SwarmAgentInstance | null;
+  agentCounts: SwarmTeamRunAgentCounts;
+  qaDecision: SwarmQaDecisionRecord | null;
+}
+
+export interface SwarmTeamRunDetail extends SwarmTeamRunSummary {
+  agentInstances: SwarmAgentInstanceSummary[];
+  latestCheckpoints: SwarmAgentCheckpoint[];
+}
+
+export interface SwarmIssueSummary {
+  issueId: string;
+  currentMainTeamRun: SwarmTeamRunSummary | null;
+  teamRuns: SwarmTeamRunSummary[];
+  qaDecisions: SwarmQaDecisionRecord[];
+}

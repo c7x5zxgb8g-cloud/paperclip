@@ -125,6 +125,13 @@ export type {
   SwarmAgentCheckpoint,
   SwarmQaDecisionRecord,
   SwarmQaDecisionInput,
+  SwarmTemplateSummary,
+  SwarmAgentInstanceSummary,
+  SwarmAgentInstanceDetail,
+  SwarmTeamRunAgentCounts,
+  SwarmTeamRunSummary,
+  SwarmTeamRunDetail,
+  SwarmIssueSummary,
 } from "./swarm.js";
 export type { AssetImage } from "./asset.js";
 export type { Project, ProjectCodebase, ProjectCodebaseOrigin, ProjectGoalRef, ProjectManagedByPlugin, ProjectWorkspace } from "./project.js";
