@@ -34,6 +34,7 @@ export { swarmRegistryService } from "./swarm-registry.js";
 export { swarmAgentAssemblerService } from "./swarm-agent-assembler.js";
 export { swarmAgentInstanceService } from "./swarm-agent-instance.js";
 export { resolveSwarmToolPolicy } from "./swarm-policy-resolver.js";
+export { swarmTeamRunService } from "./swarm-team-run.js";
 export { routineService } from "./routines.js";
 export { costService } from "./costs.js";
 export { financeService } from "./finance.js";

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, desc, eq, isNull, or } from "drizzle-orm";
+import { and, desc, eq, isNull, or, sql, type SQLWrapper } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
 import {
   agentInstances,
@@ -45,11 +45,13 @@ type PolicyWithRevision = {
 };
 
 type ParentSpawnState = {
-  parent: Pick<AgentInstanceRow, "id" | "companyId" | "teamRunId" | "status">;
+  parent: Pick<AgentInstanceRow, "id" | "companyId" | "teamRunId" | "role" | "status">;
   resolvedToolPolicy: Pick<typeof resolvedToolPolicies.$inferSelect, "id" | "policy"> | null;
   childCount: number;
   activeChildCount: number;
 };
+
+type ParentSpawnStateReader = Pick<Db, "select">;
 
 export type AssembleSwarmAgentInput = {
   companyId: string;
@@ -174,6 +176,12 @@ function assertParentCanSpawn(input: {
   if (parentState.parent.teamRunId !== request.teamRunId) {
     throw unprocessable("Parent AgentInstance must belong to the same TeamRun");
   }
+  if (parentState.parent.role !== "team_orchestrator") {
+    throw unprocessable("Only Team Orchestrator AgentInstances can spawn workers");
+  }
+  if (parentState.parent.status !== "running") {
+    throw conflict("Parent AgentInstance is not running");
+  }
   if (!parentState.resolvedToolPolicy) {
     throw conflict("Parent AgentInstance cannot spawn before its resolved policy is persisted");
   }
@@ -232,8 +240,12 @@ export function swarmAgentAssemblerService(db: Db, deps: SwarmAgentAssemblerDeps
       .then((rows) => rows[0] ?? null);
   }
 
-  async function loadParentSpawnState(companyId: string, parentAgentInstanceId: string): Promise<ParentSpawnState | null> {
-    const parent = await db
+  async function loadParentSpawnState(
+    companyId: string,
+    parentAgentInstanceId: string,
+    reader: ParentSpawnStateReader = db,
+  ): Promise<ParentSpawnState | null> {
+    const parent = await reader
       .select()
       .from(agentInstances)
       .where(and(eq(agentInstances.id, parentAgentInstanceId), eq(agentInstances.companyId, companyId)))
@@ -241,7 +253,7 @@ export function swarmAgentAssemblerService(db: Db, deps: SwarmAgentAssemblerDeps
     if (!parent) return null;
 
     const [resolvedToolPolicy, childRows] = await Promise.all([
-      db
+      reader
         .select({ id: resolvedToolPolicies.id, policy: resolvedToolPolicies.policy })
         .from(resolvedToolPolicies)
         .where(
@@ -251,7 +263,7 @@ export function swarmAgentAssemblerService(db: Db, deps: SwarmAgentAssemblerDeps
           ),
         )
         .then((rows) => rows[0] ?? null),
-      db
+      reader
         .select({ status: agentInstances.status })
         .from(agentInstances)
         .where(
@@ -268,6 +280,11 @@ export function swarmAgentAssemblerService(db: Db, deps: SwarmAgentAssemblerDeps
       childCount: childRows.length,
       activeChildCount: childRows.filter((row) => ACTIVE_AGENT_INSTANCE_STATUSES.has(row.status)).length,
     };
+  }
+
+  async function lockParentSpawnSlot(tx: { execute?: (query: string | SQLWrapper) => unknown }, parentAgentInstanceId: string) {
+    if (!tx.execute) return;
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${parentAgentInstanceId}, 0))`);
   }
 
   async function getTemplateWithActiveRevision(companyId: string, templateId: string): Promise<TemplateWithRevision> {
@@ -370,15 +387,6 @@ export function swarmAgentAssemblerService(db: Db, deps: SwarmAgentAssemblerDeps
         throw unprocessable("SpawnRequest templateRevisionId does not match the active template revision");
       }
 
-      if (request.parentAgentInstanceId) {
-        const parentState = await (deps.loadParentSpawnState ?? loadParentSpawnState)(
-          input.companyId,
-          request.parentAgentInstanceId,
-        );
-        if (!parentState) throw notFound("Parent AgentInstance not found");
-        assertParentCanSpawn({ parentState, request, template });
-      }
-
       const parsedTemplateSpec = agentTemplateRevisionSpecSchema.parse(templateRevision.spec);
       assertContextRefsAllowed({
         companyId: input.companyId,
@@ -404,6 +412,15 @@ export function swarmAgentAssemblerService(db: Db, deps: SwarmAgentAssemblerDeps
       const createHashForContent = deps.hashContent ?? hashContent;
 
       const agentInstance = await db.transaction(async (tx) => {
+        if (request.parentAgentInstanceId) {
+          await lockParentSpawnSlot(tx, request.parentAgentInstanceId);
+          const parentState = deps.loadParentSpawnState
+            ? await deps.loadParentSpawnState(input.companyId, request.parentAgentInstanceId)
+            : await loadParentSpawnState(input.companyId, request.parentAgentInstanceId, tx as ParentSpawnStateReader);
+          if (!parentState) throw notFound("Parent AgentInstance not found");
+          assertParentCanSpawn({ parentState, request, template });
+        }
+
         const [createdAgentInstance] = await tx
           .insert(agentInstances)
           .values({

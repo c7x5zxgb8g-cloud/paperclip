@@ -343,6 +343,7 @@ describe("swarmAgentAssemblerService", () => {
             id: "55555555-5555-4555-8555-555555555555",
             companyId,
             teamRunId: "66666666-6666-4666-8666-666666666666",
+            role: "team_orchestrator",
             status: "running",
           },
           resolvedToolPolicy: null,
@@ -373,6 +374,7 @@ describe("swarmAgentAssemblerService", () => {
             id: "55555555-5555-4555-8555-555555555555",
             companyId,
             teamRunId,
+            role: "team_orchestrator",
             status: "running",
           },
           resolvedToolPolicy: {
@@ -422,6 +424,7 @@ describe("swarmAgentAssemblerService", () => {
             id: "55555555-5555-4555-8555-555555555555",
             companyId,
             teamRunId,
+            role: "team_orchestrator",
             status: "running",
           },
           resolvedToolPolicy: {
@@ -458,6 +461,68 @@ describe("swarmAgentAssemblerService", () => {
     })).rejects.toMatchObject({
       status: 409,
       message: "Parent AgentInstance spawn child limit is exhausted",
+    });
+  });
+
+  it("rejects child spawn when the parent is not a Team Orchestrator", async () => {
+    const { db } = makeDb();
+    const service = swarmAgentAssemblerService(
+      db as never,
+      makeDeps({
+        loadParentSpawnState: vi.fn(async () => ({
+          parent: {
+            id: "55555555-5555-4555-8555-555555555555",
+            companyId,
+            teamRunId,
+            role: "worker",
+            status: "running",
+          },
+          resolvedToolPolicy: null,
+          childCount: 0,
+          activeChildCount: 0,
+        })),
+      }) as never,
+    );
+
+    await expect(service.assemble({
+      companyId,
+      request: makeSpawnRequest({
+        parentAgentInstanceId: "55555555-5555-4555-8555-555555555555",
+      }),
+    })).rejects.toMatchObject({
+      status: 422,
+      message: "Only Team Orchestrator AgentInstances can spawn workers",
+    });
+  });
+
+  it("rejects child spawn when the parent Team Orchestrator is not running", async () => {
+    const { db } = makeDb();
+    const service = swarmAgentAssemblerService(
+      db as never,
+      makeDeps({
+        loadParentSpawnState: vi.fn(async () => ({
+          parent: {
+            id: "55555555-5555-4555-8555-555555555555",
+            companyId,
+            teamRunId,
+            role: "team_orchestrator",
+            status: "failed",
+          },
+          resolvedToolPolicy: null,
+          childCount: 0,
+          activeChildCount: 0,
+        })),
+      }) as never,
+    );
+
+    await expect(service.assemble({
+      companyId,
+      request: makeSpawnRequest({
+        parentAgentInstanceId: "55555555-5555-4555-8555-555555555555",
+      }),
+    })).rejects.toMatchObject({
+      status: 409,
+      message: "Parent AgentInstance is not running",
     });
   });
 });
