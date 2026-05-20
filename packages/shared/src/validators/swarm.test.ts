@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  agentCheckpointPayloadEnvelopeSchema,
   agentTemplateRevisionSpecSchema,
+  swarmAgentKillReasonSchema,
   spawnRequestSchema,
   toolPolicyRevisionSpecSchema,
 } from "./swarm.js";
@@ -117,5 +119,25 @@ describe("swarm validators", () => {
         sandboxMounts: ["/"],
       }),
     ).toThrow();
+  });
+
+  it("accepts versioned checkpoint payloads and known kill reasons", () => {
+    const parsed = agentCheckpointPayloadEnvelopeSchema.parse({
+      kind: "agent_checkpoint/basic",
+      schemaVersion: 1,
+      spec: {
+        templateRevisionId: uuid,
+        taskSliceSummary: "Implemented the parser and left one failing edge case.",
+        continuationInstruction: "Resume by fixing the escaped-quote parser branch.",
+        partialOutputArtifactRefs: [
+          { provider: "paperclip", type: "patch", id: "artifact-1" },
+        ],
+        workspaceArtifactRefs: [],
+        consumedBudget: { maxToolCalls: 12 },
+      },
+    });
+
+    expect(parsed.spec.partialOutputArtifactRefs).toHaveLength(1);
+    expect(swarmAgentKillReasonSchema.parse("stuck")).toBe("stuck");
   });
 });

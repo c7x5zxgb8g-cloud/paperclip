@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  SWARM_AGENT_KILL_REASONS,
   SWARM_AGENT_TEMPLATE_ROLES,
   SWARM_APPROVAL_TRIGGERS,
   SWARM_CONTEXT_REF_PROVIDERS,
@@ -9,6 +10,7 @@ import {
 } from "../constants.js";
 
 export const swarmAgentTemplateRoleSchema = z.enum(SWARM_AGENT_TEMPLATE_ROLES);
+export const swarmAgentKillReasonSchema = z.enum(SWARM_AGENT_KILL_REASONS);
 
 export const versionedConfigEnvelopeSchema = <T extends z.ZodTypeAny>(specSchema: T) =>
   z.object({
@@ -186,6 +188,36 @@ export const spawnRequestSchema = z.object({
   metadata: z.record(z.string(), z.unknown()).optional(),
 }).strict();
 
+export const checkpointPayloadSchema = z.object({
+  templateRevisionId: z.string().uuid(),
+  taskSliceSummary: z.string().trim().min(1),
+  resolvedContextRef: swarmArtifactRefSchema.optional().nullable(),
+  resolvedPolicyRef: swarmArtifactRefSchema.optional().nullable(),
+  continuationInstruction: z.string().trim().min(1),
+  partialOutputArtifactRefs: z.array(swarmArtifactRefSchema),
+  workspaceArtifactRefs: z.array(swarmArtifactRefSchema),
+  consumedBudget: budgetCeilingsSchema.partial().optional(),
+}).strict();
+
+export const agentCheckpointPayloadEnvelopeSchema =
+  versionedConfigEnvelopeSchema(checkpointPayloadSchema).superRefine((value, ctx) => {
+    if (value.kind !== "agent_checkpoint/basic") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Unsupported agent checkpoint kind",
+        path: ["kind"],
+      });
+    }
+    if (value.schemaVersion !== 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Unsupported agent checkpoint schemaVersion",
+        path: ["schemaVersion"],
+      });
+    }
+  });
+
 export type AgentTemplateRevisionSpec = z.infer<typeof agentTemplateRevisionSpecSchema>;
 export type ToolPolicyRevisionSpec = z.infer<typeof toolPolicyRevisionSpecSchema>;
 export type SpawnRequest = z.infer<typeof spawnRequestSchema>;
+export type AgentCheckpointPayloadEnvelope = z.infer<typeof agentCheckpointPayloadEnvelopeSchema>;

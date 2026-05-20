@@ -13,6 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 import type {
   SwarmAgentInstanceStatus,
+  SwarmAgentCheckpointPayloadEnvelope,
   SwarmAgentTemplateRevisionSpecEnvelope,
   SwarmAgentTemplateRole,
   SwarmArtifactRef,
@@ -243,5 +244,41 @@ export const resolvedToolPolicies = pgTable(
   (table) => ({
     agentInstanceUq: uniqueIndex("resolved_tool_policies_agent_instance_uq").on(table.agentInstanceId),
     companyIdx: index("resolved_tool_policies_company_idx").on(table.companyId, table.createdAt),
+  }),
+);
+
+export const agentCheckpoints = pgTable(
+  "agent_checkpoints",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
+    agentInstanceId: uuid("agent_instance_id")
+      .notNull()
+      .references(() => agentInstances.id, { onDelete: "cascade" }),
+    teamRunId: uuid("team_run_id").notNull().references(() => teamRuns.id, { onDelete: "cascade" }),
+    templateRevisionId: uuid("template_revision_id").notNull().references(() => agentTemplateRevisions.id),
+    toolPolicyRevisionId: uuid("tool_policy_revision_id").notNull().references(() => toolPolicyRevisions.id),
+    sequence: integer("sequence").notNull(),
+    checkpointArtifactRef: jsonb("checkpoint_artifact_ref").$type<SwarmArtifactRef>().notNull(),
+    payload: jsonb("payload").$type<SwarmAgentCheckpointPayloadEnvelope>().notNull(),
+    summary: text("summary").notNull().default(""),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    agentSequenceUq: uniqueIndex("agent_checkpoints_agent_sequence_uq").on(
+      table.agentInstanceId,
+      table.sequence,
+    ),
+    companyTeamRunIdx: index("agent_checkpoints_company_team_run_idx").on(
+      table.companyId,
+      table.teamRunId,
+      table.createdAt,
+    ),
+    companyAgentIdx: index("agent_checkpoints_company_agent_idx").on(
+      table.companyId,
+      table.agentInstanceId,
+      table.sequence,
+    ),
   }),
 );

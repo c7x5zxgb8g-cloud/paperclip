@@ -2,6 +2,7 @@ import { getTableColumns, getTableName } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   agentInstances,
+  agentCheckpoints,
   agentTemplateRevisions,
   agentTemplates,
   resolvedAgentSpecs,
@@ -21,10 +22,12 @@ describe("swarm schema", () => {
     expect(getTableName(agentInstances)).toBe("agent_instances");
     expect(getTableName(resolvedAgentSpecs)).toBe("resolved_agent_specs");
     expect(getTableName(resolvedToolPolicies)).toBe("resolved_tool_policies");
+    expect(getTableName(agentCheckpoints)).toBe("agent_checkpoints");
   });
 
   it("keeps runtime rows bound to immutable revisions and company scope", () => {
     const agentInstanceColumns = getTableColumns(agentInstances);
+    const checkpointColumns = getTableColumns(agentCheckpoints);
     const resolvedSpecColumns = getTableColumns(resolvedAgentSpecs);
     const resolvedPolicyColumns = getTableColumns(resolvedToolPolicies);
 
@@ -33,5 +36,11 @@ describe("swarm schema", () => {
     expect(resolvedSpecColumns.templateRevisionId).toBeDefined();
     expect(resolvedSpecColumns.toolPolicyRevisionId).toBeDefined();
     expect(resolvedPolicyColumns.toolPolicyRevisionId).toBeDefined();
+    expect(checkpointColumns.companyId).toBeDefined();
+    expect(checkpointColumns.agentInstanceId).toBeDefined();
+    expect(checkpointColumns.teamRunId).toBeDefined();
+    expect(checkpointColumns.templateRevisionId).toBeDefined();
+    expect(checkpointColumns.toolPolicyRevisionId).toBeDefined();
+    expect(checkpointColumns.sequence).toBeDefined();
   });
 });

@@ -1,4 +1,5 @@
 import type {
+  SwarmAgentKillReason,
   SwarmAgentInstanceStatus,
   SwarmAgentTemplateRole,
   SwarmApprovalTrigger,
@@ -264,4 +265,35 @@ export interface SwarmAgentInstance {
   templateRevisionId: string;
   role: SwarmAgentTemplateRole;
   status: SwarmAgentInstanceStatus;
+  killReason?: SwarmAgentKillReason | null;
+  checkpointRef?: string | null;
+}
+
+export interface SwarmAgentCheckpointPayload {
+  templateRevisionId: string;
+  taskSliceSummary: string;
+  resolvedContextRef?: SwarmArtifactRef | null;
+  resolvedPolicyRef?: SwarmArtifactRef | null;
+  continuationInstruction: string;
+  partialOutputArtifactRefs: SwarmArtifactRef[];
+  workspaceArtifactRefs: SwarmArtifactRef[];
+  consumedBudget?: Partial<SwarmBudgetCeilings>;
+}
+
+export type SwarmAgentCheckpointPayloadEnvelope =
+  VersionedConfigEnvelope<SwarmAgentCheckpointPayload>;
+
+export interface SwarmAgentCheckpoint {
+  id: string;
+  companyId: string;
+  agentInstanceId: string;
+  teamRunId: string;
+  templateRevisionId: string;
+  toolPolicyRevisionId: string;
+  sequence: number;
+  checkpointArtifactRef: SwarmArtifactRef;
+  payload: SwarmAgentCheckpointPayloadEnvelope;
+  summary: string;
+  metadata: Record<string, unknown>;
+  createdAt: string;
 }

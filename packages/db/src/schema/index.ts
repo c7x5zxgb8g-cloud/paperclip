@@ -28,6 +28,7 @@ export {
   agentInstances,
   resolvedAgentSpecs,
   resolvedToolPolicies,
+  agentCheckpoints,
 } from "./swarm.js";
 export { projects } from "./projects.js";
 export { projectWorkspaces } from "./project_workspaces.js";

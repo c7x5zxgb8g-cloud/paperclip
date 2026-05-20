@@ -131,6 +131,17 @@ export const SWARM_AGENT_INSTANCE_STATUSES = [
 ] as const;
 export type SwarmAgentInstanceStatus = (typeof SWARM_AGENT_INSTANCE_STATUSES)[number];
 
+export const SWARM_AGENT_KILL_REASONS = [
+  "timeout",
+  "budget_exceeded",
+  "policy_violation",
+  "sandbox_failure",
+  "stuck",
+  "manual_cancel",
+  "bad_output",
+] as const;
+export type SwarmAgentKillReason = (typeof SWARM_AGENT_KILL_REASONS)[number];
+
 export const SWARM_TOOL_RULE_MODES = ["allow", "deny", "approval_required"] as const;
 export type SwarmToolRuleMode = (typeof SWARM_TOOL_RULE_MODES)[number];
 
