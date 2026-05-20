@@ -140,6 +140,7 @@ function makeDeps(overrides: Record<string, unknown> = {}) {
         status: "pending",
       },
     })),
+    logSwarmActivity: vi.fn(async () => undefined),
     ...overrides,
   };
 }
@@ -184,6 +185,18 @@ describe("swarmTeamRunService", () => {
       "running",
       { orchestratorInstanceId },
     );
+    expect(deps.logSwarmActivity).toHaveBeenCalledWith(expect.objectContaining({
+      companyId,
+      issueId,
+      action: "issue.swarm_team_run_started",
+      details: expect.objectContaining({
+        teamRunId,
+        teamRunKind: "main",
+        attempt: 1,
+        status: "running",
+        orchestratorInstanceId,
+      }),
+    }));
   });
 
   it("rejects creating a second active main TeamRun for the same issue", async () => {
@@ -296,6 +309,36 @@ describe("swarmTeamRunService", () => {
       templateId: workerTemplateId,
       role: "worker",
     }));
+    expect(deps.logSwarmActivity).toHaveBeenCalledWith(expect.objectContaining({
+      action: "issue.swarm_worker_spawned",
+      details: expect.objectContaining({
+        teamRunId,
+        workerAgentInstanceId: workerInstanceId,
+        workerTemplateId,
+        parentAgentInstanceId: orchestratorInstanceId,
+      }),
+    }));
+  });
+
+  it("returns a spawned worker even when swarm activity logging fails", async () => {
+    const deps = makeDeps({
+      logSwarmActivity: vi.fn(async () => {
+        throw new Error("activity unavailable");
+      }),
+    });
+    const service = swarmTeamRunService({} as never, deps as never);
+
+    const result = await service.spawnWorker({
+      companyId,
+      teamRunId,
+      templateId: workerTemplateId,
+      taskSlice: makeTaskSlice(),
+      contextRefs: makeContextRefs(),
+    });
+
+    expect(result.agentInstance.id).toBe(workerInstanceId);
+    expect(deps.assembleAgent).toHaveBeenCalledTimes(1);
+    expect(deps.logSwarmActivity).toHaveBeenCalledTimes(1);
   });
 
   it("rejects worker spawn before the Team Orchestrator exists", async () => {
@@ -337,6 +380,15 @@ describe("swarmTeamRunService", () => {
       "result_produced",
       { outputArtifactRefs },
     );
+    expect(deps.logSwarmActivity).toHaveBeenCalledWith(expect.objectContaining({
+      action: "issue.swarm_team_run_result_produced",
+      details: expect.objectContaining({
+        teamRunId,
+        previousStatus: "running",
+        nextStatus: "result_produced",
+        outputArtifactCount: 1,
+      }),
+    }));
   });
 
   it("maps stale result artifact transitions to conflict", async () => {
@@ -380,6 +432,18 @@ describe("swarmTeamRunService", () => {
     expect(deps.transitionTeamRunStatusRecord).toHaveBeenCalledWith(companyId, teamRunId, "running", "failed");
     expect(deps.transitionTeamRunStatusRecord).toHaveBeenCalledWith(companyId, teamRunId, "running", "cancelled");
     expect(deps.transitionTeamRunStatusRecord).toHaveBeenCalledWith(companyId, teamRunId, "running", "expired");
+    expect(deps.logSwarmActivity).toHaveBeenCalledWith(expect.objectContaining({
+      action: "issue.swarm_team_run_status_changed",
+      details: expect.objectContaining({ previousStatus: "running", nextStatus: "failed" }),
+    }));
+    expect(deps.logSwarmActivity).toHaveBeenCalledWith(expect.objectContaining({
+      action: "issue.swarm_team_run_status_changed",
+      details: expect.objectContaining({ previousStatus: "running", nextStatus: "cancelled" }),
+    }));
+    expect(deps.logSwarmActivity).toHaveBeenCalledWith(expect.objectContaining({
+      action: "issue.swarm_team_run_status_changed",
+      details: expect.objectContaining({ previousStatus: "running", nextStatus: "expired" }),
+    }));
   });
 
   it("allows queued and assembling TeamRuns to be cancelled", async () => {

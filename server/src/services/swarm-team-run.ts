@@ -18,8 +18,14 @@ import type {
   SwarmTeamRunStatus,
 } from "@paperclipai/shared";
 import { conflict, notFound, unprocessable } from "../errors.js";
+import { logger } from "../middleware/logger.js";
 import type { SwarmAgentAssemblyResult } from "./swarm-agent-assembler.js";
 import { swarmAgentAssemblerService } from "./swarm-agent-assembler.js";
+import {
+  logSwarmIssueActivity,
+  SWARM_ACTIVITY_ACTIONS,
+  type LogSwarmIssueActivityInput,
+} from "./swarm-activity.js";
 
 const ACTIVE_MAIN_TEAM_RUN_STATUSES = [
   "queued",
@@ -119,6 +125,7 @@ export type SwarmTeamRunServiceDeps = {
     patch?: Partial<Pick<SwarmTeamRun, "orchestratorInstanceId" | "outputArtifactRefs">>,
   ) => Promise<SwarmTeamRun | null>;
   assembleAgent?: (companyId: string, request: SpawnRequest) => Promise<SwarmAgentAssemblyResult>;
+  logSwarmActivity?: (input: LogSwarmIssueActivityInput) => Promise<void>;
 };
 
 function toSharedTeamRun(row: TeamRunRow): SwarmTeamRun {
@@ -213,6 +220,39 @@ function assertTeamRunActiveForWorkers(teamRun: SwarmTeamRun) {
 }
 
 export function swarmTeamRunService(db: Db, deps: SwarmTeamRunServiceDeps = {}) {
+  async function writeSwarmActivity(input: LogSwarmIssueActivityInput) {
+    try {
+      await (deps.logSwarmActivity ?? ((activity) => logSwarmIssueActivity(db, activity)))(input);
+    } catch (error) {
+      logger.warn(
+        {
+          err: error,
+          companyId: input.companyId,
+          issueId: input.issueId,
+          action: input.action,
+        },
+        "failed to write swarm activity log",
+      );
+    }
+  }
+
+  function teamRunActivityDetails(teamRun: SwarmTeamRun, extra: Record<string, unknown> = {}) {
+    return {
+      teamRunId: teamRun.id,
+      teamRunKind: teamRun.kind,
+      attempt: teamRun.attempt,
+      status: teamRun.status,
+      orchestratorTemplateId: teamRun.orchestratorTemplateId,
+      orchestratorTemplateRevisionId: teamRun.orchestratorTemplateRevisionId,
+      orchestratorInstanceId: teamRun.orchestratorInstanceId,
+      supersedesTeamRunId: teamRun.supersedesTeamRunId,
+      reviewedTeamRunId: teamRun.reviewedTeamRunId,
+      inputArtifactCount: teamRun.inputArtifactRefs.length,
+      outputArtifactCount: teamRun.outputArtifactRefs.length,
+      ...extra,
+    };
+  }
+
   async function loadActiveMainTeamRun(companyId: string, issueId: string): Promise<SwarmTeamRun | null> {
     const row = await db
       .select()
@@ -399,6 +439,12 @@ export function swarmTeamRunService(db: Db, deps: SwarmTeamRunServiceDeps = {}) 
         { orchestratorInstanceId: assembly.agentInstance.id },
       );
       if (!updated) throw conflict("TeamRun status changed before transition could be persisted");
+      await writeSwarmActivity({
+        companyId: input.companyId,
+        issueId: input.issueId,
+        action: SWARM_ACTIVITY_ACTIONS.teamRunStarted,
+        details: teamRunActivityDetails(updated),
+      });
 
       return { teamRun: updated, orchestratorInstance: assembly.agentInstance };
     },
@@ -416,7 +462,7 @@ export function swarmTeamRunService(db: Db, deps: SwarmTeamRunServiceDeps = {}) 
         throw unprocessable("Workers must be spawned by the Team Orchestrator");
       }
 
-      return (deps.assembleAgent ?? assembleAgent)(input.companyId, {
+      const assembly = await (deps.assembleAgent ?? assembleAgent)(input.companyId, {
         teamRunId: input.teamRunId,
         parentAgentInstanceId,
         templateId: input.templateId,
@@ -426,6 +472,17 @@ export function swarmTeamRunService(db: Db, deps: SwarmTeamRunServiceDeps = {}) 
         requestedBudget: input.requestedBudget,
         metadata: input.metadata,
       });
+      await writeSwarmActivity({
+        companyId: input.companyId,
+        issueId: teamRun.issueId,
+        action: SWARM_ACTIVITY_ACTIONS.workerSpawned,
+        details: teamRunActivityDetails(teamRun, {
+          workerAgentInstanceId: assembly.agentInstance.id,
+          workerTemplateId: input.templateId,
+          parentAgentInstanceId,
+        }),
+      });
+      return assembly;
     },
 
     produceResultArtifacts: async (input: ProduceResultArtifactsInput) => {
@@ -445,6 +502,15 @@ export function swarmTeamRunService(db: Db, deps: SwarmTeamRunServiceDeps = {}) 
         { outputArtifactRefs: input.outputArtifactRefs },
       );
       if (!updated) throw conflict("TeamRun status changed before transition could be persisted");
+      await writeSwarmActivity({
+        companyId: input.companyId,
+        issueId: teamRun.issueId,
+        action: SWARM_ACTIVITY_ACTIONS.teamRunResultProduced,
+        details: teamRunActivityDetails(updated, {
+          previousStatus: teamRun.status,
+          nextStatus: updated.status,
+        }),
+      });
       return updated;
     },
 
@@ -459,6 +525,15 @@ export function swarmTeamRunService(db: Db, deps: SwarmTeamRunServiceDeps = {}) 
         input.status,
       );
       if (!updated) throw conflict("TeamRun status changed before transition could be persisted");
+      await writeSwarmActivity({
+        companyId: input.companyId,
+        issueId: teamRun.issueId,
+        action: SWARM_ACTIVITY_ACTIONS.teamRunStatusChanged,
+        details: teamRunActivityDetails(updated, {
+          previousStatus: teamRun.status,
+          nextStatus: updated.status,
+        }),
+      });
       return updated;
     },
   };

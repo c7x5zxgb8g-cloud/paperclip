@@ -201,6 +201,7 @@ function makeDeps(overrides: Record<string, unknown> = {}) {
     markIssueAccepted: vi.fn(async () => undefined),
     markIssueBlocked: vi.fn(async () => undefined),
     createRetryMainTeamRun: vi.fn(async () => ({ teamRun: makeTeamRun({ id: retryTeamRunId, attempt: 2 }) })),
+    logSwarmActivity: vi.fn(async () => undefined),
     ...overrides,
   };
 }
@@ -243,6 +244,19 @@ describe("swarmQaService", () => {
       "result_produced",
       "qa_pending",
     );
+    expect(deps.logSwarmActivity).toHaveBeenCalledWith(expect.objectContaining({
+      companyId,
+      issueId,
+      action: "issue.swarm_qa_started",
+      details: expect.objectContaining({
+        teamRunId: mainTeamRunId,
+        qaTeamRunId,
+        attempt: 1,
+        mainStatus: "qa_pending",
+        qaStatus: "running",
+        qaOrchestratorInstanceId,
+      }),
+    }));
   });
 
   it("rejects duplicate QA TeamRuns for one main result", async () => {
@@ -277,6 +291,36 @@ describe("swarmQaService", () => {
     expect(result.qaTeamRun.status).toBe("accepted");
     expect(deps.markIssueAccepted).toHaveBeenCalledWith(companyId, issueId);
     expect(deps.createRetryMainTeamRun).not.toHaveBeenCalled();
+    expect(deps.logSwarmActivity).toHaveBeenCalledWith(expect.objectContaining({
+      action: "issue.swarm_qa_decision_recorded",
+      details: expect.objectContaining({
+        teamRunId: mainTeamRunId,
+        qaTeamRunId,
+        decision: "accept",
+        confidence: "high",
+        mainStatus: "accepted",
+        qaStatus: "accepted",
+      }),
+    }));
+  });
+
+  it("returns the QA decision result even when swarm activity logging fails", async () => {
+    const deps = makeDeps({
+      logSwarmActivity: vi.fn(async () => {
+        throw new Error("activity unavailable");
+      }),
+    });
+    const service = swarmQaService({} as never, deps as never);
+
+    const result = await service.recordDecision({
+      companyId,
+      qaTeamRunId,
+      decision: makeDecision(),
+    });
+
+    expect(result.decision.decision).toBe("accept");
+    expect(result.reviewedTeamRun.status).toBe("accepted");
+    expect(deps.logSwarmActivity).toHaveBeenCalledTimes(1);
   });
 
   it("requires retry TeamRun input when the first QA attempt rejects", async () => {
@@ -328,6 +372,14 @@ describe("swarmQaService", () => {
         { provider: "paperclip", type: "team-result", id: "result-1" },
       ],
     }));
+    expect(deps.logSwarmActivity).toHaveBeenCalledWith(expect.objectContaining({
+      action: "issue.swarm_qa_decision_recorded",
+      details: expect.objectContaining({
+        decision: "reject",
+        requiredFixes: ["Fix failing tests"],
+        retryTeamRunId,
+      }),
+    }));
   });
 
   it("escalates after the second QA rejection without creating attempt 3", async () => {
@@ -355,6 +407,16 @@ describe("swarmQaService", () => {
     expect(result.qaTeamRun.status).toBe("rejected");
     expect(deps.markIssueBlocked).toHaveBeenCalledWith(companyId, issueId);
     expect(deps.createRetryMainTeamRun).not.toHaveBeenCalled();
+    expect(deps.logSwarmActivity).toHaveBeenCalledWith(expect.objectContaining({
+      action: "issue.swarm_qa_decision_recorded",
+      details: expect.objectContaining({
+        decision: "reject",
+        requiredFixes: ["Still missing acceptance criteria"],
+        mainStatus: "escalated",
+        qaStatus: "rejected",
+        retryTeamRunId: null,
+      }),
+    }));
   });
 
   it("rejects recording a second QA decision for the same QA TeamRun", async () => {

@@ -22,10 +22,16 @@ import type {
 } from "@paperclipai/shared";
 import { qaDecisionInputSchema } from "@paperclipai/shared";
 import { conflict, notFound, unprocessable } from "../errors.js";
+import { logger } from "../middleware/logger.js";
 import type { SwarmAgentAssemblyResult } from "./swarm-agent-assembler.js";
 import { swarmAgentAssemblerService } from "./swarm-agent-assembler.js";
 import { issueService } from "./issues.js";
 import { swarmTeamRunService } from "./swarm-team-run.js";
+import {
+  logSwarmIssueActivity,
+  SWARM_ACTIVITY_ACTIONS,
+  type LogSwarmIssueActivityInput,
+} from "./swarm-activity.js";
 
 const MAX_QA_ATTEMPTS = 2;
 
@@ -118,6 +124,7 @@ export type SwarmQaServiceDeps = {
     retry: RetryMainTeamRunInput;
     fallbackInputArtifactRefs: SwarmArtifactRef[];
   }) => Promise<unknown>;
+  logSwarmActivity?: (input: LogSwarmIssueActivityInput) => Promise<void>;
 };
 
 function toSharedTeamRun(row: TeamRunRow): SwarmTeamRun {
@@ -256,6 +263,76 @@ function assertCanRecordDecision(state: QaReviewState) {
 }
 
 export function swarmQaService(db: Db, deps: SwarmQaServiceDeps = {}) {
+  async function writeSwarmActivity(input: LogSwarmIssueActivityInput) {
+    try {
+      await (deps.logSwarmActivity ?? ((activity) => logSwarmIssueActivity(db, activity)))(input);
+    } catch (error) {
+      logger.warn(
+        {
+          err: error,
+          companyId: input.companyId,
+          issueId: input.issueId,
+          action: input.action,
+        },
+        "failed to write swarm activity log",
+      );
+    }
+  }
+
+  async function logQaStarted(result: {
+    qaTeamRun: SwarmTeamRun;
+    reviewedTeamRun: SwarmTeamRun;
+    orchestratorInstance: SwarmAgentAssemblyResult["agentInstance"];
+  }) {
+    await writeSwarmActivity({
+      companyId: result.reviewedTeamRun.companyId,
+      issueId: result.reviewedTeamRun.issueId,
+      action: SWARM_ACTIVITY_ACTIONS.qaStarted,
+      details: {
+        teamRunId: result.reviewedTeamRun.id,
+        qaTeamRunId: result.qaTeamRun.id,
+        attempt: result.reviewedTeamRun.attempt,
+        mainStatus: result.reviewedTeamRun.status,
+        qaStatus: result.qaTeamRun.status,
+        qaOrchestratorTemplateId: result.qaTeamRun.orchestratorTemplateId,
+        qaOrchestratorInstanceId: result.orchestratorInstance.id,
+        artifactCount: result.qaTeamRun.inputArtifactRefs.length,
+      },
+    });
+  }
+
+  async function logQaDecision(result: {
+    decision: SwarmQaDecisionRecord;
+    reviewedTeamRun: SwarmTeamRun;
+    qaTeamRun: SwarmTeamRun;
+    retryTeamRun: unknown;
+  }) {
+    const retryTeamRun = result.retryTeamRun as { teamRun?: { id?: unknown } } | null;
+    const retryTeamRunId =
+      retryTeamRun && typeof retryTeamRun.teamRun?.id === "string"
+        ? retryTeamRun.teamRun.id
+        : null;
+    await writeSwarmActivity({
+      companyId: result.reviewedTeamRun.companyId,
+      issueId: result.reviewedTeamRun.issueId,
+      action: SWARM_ACTIVITY_ACTIONS.qaDecisionRecorded,
+      details: {
+        teamRunId: result.reviewedTeamRun.id,
+        qaTeamRunId: result.qaTeamRun.id,
+        decisionId: result.decision.id,
+        attempt: result.decision.attempt,
+        decision: result.decision.decision,
+        confidence: result.decision.confidence,
+        reasons: result.decision.reasons,
+        requiredFixes: result.decision.requiredFixes,
+        reviewedArtifactCount: result.decision.artifactRefsReviewed.length,
+        mainStatus: result.reviewedTeamRun.status,
+        qaStatus: result.qaTeamRun.status,
+        retryTeamRunId,
+      },
+    });
+  }
+
   async function loadTeamRun(
     companyId: string,
     teamRunId: string,
@@ -634,7 +711,9 @@ export function swarmQaService(db: Db, deps: SwarmQaServiceDeps = {}) {
         !deps.transitionTeamRunStatusRecord &&
         !deps.assembleAgent
       ) {
-        return createQaTeamRunAtomically(input);
+        const result = await createQaTeamRunAtomically(input);
+        await logQaStarted(result);
+        return result;
       }
 
       const reviewed = await (deps.loadTeamRun ?? loadTeamRun)(input.companyId, input.reviewedTeamRunId);
@@ -710,7 +789,9 @@ export function swarmQaService(db: Db, deps: SwarmQaServiceDeps = {}) {
       );
       if (!pendingMainTeamRun) throw conflict("Reviewed TeamRun status changed before QA could be attached");
 
-      return { qaTeamRun: runningQaTeamRun, reviewedTeamRun: pendingMainTeamRun, orchestratorInstance: assembly.agentInstance };
+      const result = { qaTeamRun: runningQaTeamRun, reviewedTeamRun: pendingMainTeamRun, orchestratorInstance: assembly.agentInstance };
+      await logQaStarted(result);
+      return result;
     },
 
     recordDecision: async (input: RecordQaDecisionInput) => {
@@ -723,7 +804,9 @@ export function swarmQaService(db: Db, deps: SwarmQaServiceDeps = {}) {
         !deps.markIssueBlocked &&
         !deps.createRetryMainTeamRun
       ) {
-        return recordDecisionAtomically(input, decisionInput);
+        const result = await recordDecisionAtomically(input, decisionInput);
+        await logQaDecision(result);
+        return result;
       }
 
       const state = await (deps.loadQaReviewState ?? loadQaReviewState)(input.companyId, input.qaTeamRunId);
@@ -766,7 +849,9 @@ export function swarmQaService(db: Db, deps: SwarmQaServiceDeps = {}) {
         );
         if (!acceptedQa) throw conflict("QA TeamRun status changed before QA acceptance could be persisted");
         await (deps.markIssueAccepted ?? markIssueAccepted)(input.companyId, reviewedTeamRun.issueId);
-        return { decision, reviewedTeamRun: acceptedMain, qaTeamRun: acceptedQa, retryTeamRun: null };
+        const result = { decision, reviewedTeamRun: acceptedMain, qaTeamRun: acceptedQa, retryTeamRun: null };
+        await logQaDecision(result);
+        return result;
       }
 
       const feedbackRef = qaDecisionArtifactRef(decision);
@@ -786,7 +871,9 @@ export function swarmQaService(db: Db, deps: SwarmQaServiceDeps = {}) {
         );
         if (!rejectedQa) throw conflict("QA TeamRun status changed before QA rejection could be persisted");
         await (deps.markIssueBlocked ?? markIssueBlocked)(input.companyId, reviewedTeamRun.issueId);
-        return { decision, reviewedTeamRun: escalatedMain, qaTeamRun: rejectedQa, retryTeamRun: null };
+        const result = { decision, reviewedTeamRun: escalatedMain, qaTeamRun: rejectedQa, retryTeamRun: null };
+        await logQaDecision(result);
+        return result;
       }
 
       const rejectedMain = await (deps.transitionTeamRunStatusRecord ?? transitionTeamRunStatusRecord)(
@@ -817,7 +904,9 @@ export function swarmQaService(db: Db, deps: SwarmQaServiceDeps = {}) {
         ],
       });
 
-      return { decision, reviewedTeamRun: rejectedMain, qaTeamRun: rejectedQa, retryTeamRun };
+      const result = { decision, reviewedTeamRun: rejectedMain, qaTeamRun: rejectedQa, retryTeamRun };
+      await logQaDecision(result);
+      return result;
     },
   };
 }
