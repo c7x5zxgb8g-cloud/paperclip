@@ -624,6 +624,13 @@
       "when": 1779270000000,
       "tag": "0088_swarm_agent_checkpoints",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1779273600000,
+      "tag": "0089_swarm_qa_decisions",
+      "breakpoints": true
     }
   ]
 }

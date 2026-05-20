@@ -34,6 +34,7 @@ export { swarmRegistryService } from "./swarm-registry.js";
 export { swarmAgentAssemblerService } from "./swarm-agent-assembler.js";
 export { swarmAgentInstanceService } from "./swarm-agent-instance.js";
 export { swarmCheckpointService } from "./swarm-checkpoint.js";
+export { swarmQaService } from "./swarm-qa.js";
 export { resolveSwarmToolPolicy } from "./swarm-policy-resolver.js";
 export { swarmTeamRunService } from "./swarm-team-run.js";
 export { routineService } from "./routines.js";

@@ -136,6 +136,8 @@ export {
 export {
   swarmAgentTemplateRoleSchema,
   swarmAgentKillReasonSchema,
+  swarmQaDecisionSchema,
+  swarmQaConfidenceSchema,
   versionedConfigEnvelopeSchema,
   swarmArtifactRefSchema,
   swarmSkillRefSchema,
@@ -158,10 +160,12 @@ export {
   spawnRequestSchema,
   checkpointPayloadSchema,
   agentCheckpointPayloadEnvelopeSchema,
+  qaDecisionInputSchema,
   type AgentTemplateRevisionSpec,
   type ToolPolicyRevisionSpec,
   type SpawnRequest,
   type AgentCheckpointPayloadEnvelope,
+  type QaDecisionInput,
 } from "./swarm.js";
 
 export {

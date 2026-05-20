@@ -6,6 +6,8 @@ import type {
   SwarmContextRefProvider,
   SwarmNetworkMode,
   SwarmProfileStatus,
+  SwarmQaConfidence,
+  SwarmQaDecision,
   SwarmRevisionStatus,
   SwarmRiskLevel,
   SwarmSkillRefProvider,
@@ -296,4 +298,27 @@ export interface SwarmAgentCheckpoint {
   summary: string;
   metadata: Record<string, unknown>;
   createdAt: string;
+}
+
+export interface SwarmQaDecisionRecord {
+  id: string;
+  companyId: string;
+  issueId: string;
+  qaTeamRunId: string;
+  reviewedTeamRunId: string;
+  attempt: number;
+  decision: SwarmQaDecision;
+  reasons: string[];
+  requiredFixes: string[];
+  artifactRefsReviewed: SwarmArtifactRef[];
+  confidence: SwarmQaConfidence;
+  createdAt: string;
+}
+
+export interface SwarmQaDecisionInput {
+  decision: SwarmQaDecision;
+  reasons: string[];
+  requiredFixes: string[];
+  artifactRefsReviewed: SwarmArtifactRef[];
+  confidence: SwarmQaConfidence;
 }

@@ -7,6 +7,7 @@ import {
   agentTemplates,
   resolvedAgentSpecs,
   resolvedToolPolicies,
+  qaDecisions,
   teamRuns,
   toolPolicyProfiles,
   toolPolicyRevisions,
@@ -23,11 +24,13 @@ describe("swarm schema", () => {
     expect(getTableName(resolvedAgentSpecs)).toBe("resolved_agent_specs");
     expect(getTableName(resolvedToolPolicies)).toBe("resolved_tool_policies");
     expect(getTableName(agentCheckpoints)).toBe("agent_checkpoints");
+    expect(getTableName(qaDecisions)).toBe("qa_decisions");
   });
 
   it("keeps runtime rows bound to immutable revisions and company scope", () => {
     const agentInstanceColumns = getTableColumns(agentInstances);
     const checkpointColumns = getTableColumns(agentCheckpoints);
+    const qaDecisionColumns = getTableColumns(qaDecisions);
     const resolvedSpecColumns = getTableColumns(resolvedAgentSpecs);
     const resolvedPolicyColumns = getTableColumns(resolvedToolPolicies);
 
@@ -42,5 +45,11 @@ describe("swarm schema", () => {
     expect(checkpointColumns.templateRevisionId).toBeDefined();
     expect(checkpointColumns.toolPolicyRevisionId).toBeDefined();
     expect(checkpointColumns.sequence).toBeDefined();
+    expect(qaDecisionColumns.companyId).toBeDefined();
+    expect(qaDecisionColumns.issueId).toBeDefined();
+    expect(qaDecisionColumns.qaTeamRunId).toBeDefined();
+    expect(qaDecisionColumns.reviewedTeamRunId).toBeDefined();
+    expect(qaDecisionColumns.decision).toBeDefined();
+    expect(qaDecisionColumns.confidence).toBeDefined();
   });
 });

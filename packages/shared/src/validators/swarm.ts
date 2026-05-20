@@ -5,12 +5,16 @@ import {
   SWARM_APPROVAL_TRIGGERS,
   SWARM_CONTEXT_REF_PROVIDERS,
   SWARM_NETWORK_MODES,
+  SWARM_QA_CONFIDENCE_LEVELS,
+  SWARM_QA_DECISIONS,
   SWARM_SKILL_REF_PROVIDERS,
   SWARM_TOOL_RULE_MODES,
 } from "../constants.js";
 
 export const swarmAgentTemplateRoleSchema = z.enum(SWARM_AGENT_TEMPLATE_ROLES);
 export const swarmAgentKillReasonSchema = z.enum(SWARM_AGENT_KILL_REASONS);
+export const swarmQaDecisionSchema = z.enum(SWARM_QA_DECISIONS);
+export const swarmQaConfidenceSchema = z.enum(SWARM_QA_CONFIDENCE_LEVELS);
 
 export const versionedConfigEnvelopeSchema = <T extends z.ZodTypeAny>(specSchema: T) =>
   z.object({
@@ -217,7 +221,16 @@ export const agentCheckpointPayloadEnvelopeSchema =
     }
   });
 
+export const qaDecisionInputSchema = z.object({
+  decision: swarmQaDecisionSchema,
+  reasons: z.array(z.string().trim().min(1)),
+  requiredFixes: z.array(z.string().trim().min(1)),
+  artifactRefsReviewed: z.array(swarmArtifactRefSchema),
+  confidence: swarmQaConfidenceSchema,
+}).strict();
+
 export type AgentTemplateRevisionSpec = z.infer<typeof agentTemplateRevisionSpecSchema>;
 export type ToolPolicyRevisionSpec = z.infer<typeof toolPolicyRevisionSpecSchema>;
 export type SpawnRequest = z.infer<typeof spawnRequestSchema>;
 export type AgentCheckpointPayloadEnvelope = z.infer<typeof agentCheckpointPayloadEnvelopeSchema>;
+export type QaDecisionInput = z.infer<typeof qaDecisionInputSchema>;

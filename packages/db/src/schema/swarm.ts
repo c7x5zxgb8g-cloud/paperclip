@@ -18,6 +18,8 @@ import type {
   SwarmAgentTemplateRole,
   SwarmArtifactRef,
   SwarmProfileStatus,
+  SwarmQaConfidence,
+  SwarmQaDecision,
   SwarmRevisionStatus,
   SwarmRiskLevel,
   SwarmResolvedAgentSpecEnvelope,
@@ -166,6 +168,9 @@ export const teamRuns = pgTable(
     companyIssueIdx: index("team_runs_company_issue_idx").on(table.companyId, table.issueId, table.createdAt),
     companyStatusIdx: index("team_runs_company_status_idx").on(table.companyId, table.status),
     reviewedTeamRunIdx: index("team_runs_reviewed_team_run_idx").on(table.reviewedTeamRunId),
+    qaReviewedTeamRunUq: uniqueIndex("team_runs_qa_reviewed_uq")
+      .on(table.reviewedTeamRunId)
+      .where(sql`${table.kind} = 'qa' and ${table.reviewedTeamRunId} is not null`),
     activeMainIssueUq: uniqueIndex("team_runs_active_main_issue_uq")
       .on(table.companyId, table.issueId)
       .where(sql`${table.kind} = 'main' and ${table.status} in ('queued', 'assembling', 'running', 'result_produced', 'qa_pending')`),
@@ -280,5 +285,28 @@ export const agentCheckpoints = pgTable(
       table.agentInstanceId,
       table.sequence,
     ),
+  }),
+);
+
+export const qaDecisions = pgTable(
+  "qa_decisions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
+    issueId: uuid("issue_id").notNull().references(() => issues.id, { onDelete: "cascade" }),
+    qaTeamRunId: uuid("qa_team_run_id").notNull().references(() => teamRuns.id, { onDelete: "cascade" }),
+    reviewedTeamRunId: uuid("reviewed_team_run_id").notNull().references(() => teamRuns.id, { onDelete: "cascade" }),
+    attempt: integer("attempt").notNull(),
+    decision: text("decision").$type<SwarmQaDecision>().notNull(),
+    reasons: jsonb("reasons").$type<string[]>().notNull().default([]),
+    requiredFixes: jsonb("required_fixes").$type<string[]>().notNull().default([]),
+    artifactRefsReviewed: jsonb("artifact_refs_reviewed").$type<SwarmArtifactRef[]>().notNull().default([]),
+    confidence: text("confidence").$type<SwarmQaConfidence>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    qaTeamRunUq: uniqueIndex("qa_decisions_qa_team_run_uq").on(table.qaTeamRunId),
+    reviewedTeamRunUq: uniqueIndex("qa_decisions_reviewed_team_run_uq").on(table.reviewedTeamRunId),
+    companyIssueIdx: index("qa_decisions_company_issue_idx").on(table.companyId, table.issueId, table.createdAt),
   }),
 );

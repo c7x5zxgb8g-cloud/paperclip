@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   agentCheckpointPayloadEnvelopeSchema,
   agentTemplateRevisionSpecSchema,
+  qaDecisionInputSchema,
   swarmAgentKillReasonSchema,
   spawnRequestSchema,
   toolPolicyRevisionSpecSchema,
@@ -139,5 +140,21 @@ describe("swarm validators", () => {
 
     expect(parsed.spec.partialOutputArtifactRefs).toHaveLength(1);
     expect(swarmAgentKillReasonSchema.parse("stuck")).toBe("stuck");
+  });
+
+  it("validates structured QA decisions", () => {
+    const parsed = qaDecisionInputSchema.parse({
+      decision: "reject",
+      reasons: ["The result missed the migration."],
+      requiredFixes: ["Add the database migration."],
+      artifactRefsReviewed: [{ provider: "paperclip", type: "team-result", id: "result-1" }],
+      confidence: "high",
+    });
+
+    expect(parsed.decision).toBe("reject");
+    expect(() => qaDecisionInputSchema.parse({
+      ...parsed,
+      confidence: "certain",
+    })).toThrow();
   });
 });

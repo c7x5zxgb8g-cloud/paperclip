@@ -23,6 +23,8 @@ export {
   SWARM_TEAM_RUN_STATUSES,
   SWARM_AGENT_INSTANCE_STATUSES,
   SWARM_AGENT_KILL_REASONS,
+  SWARM_QA_DECISIONS,
+  SWARM_QA_CONFIDENCE_LEVELS,
   SWARM_TOOL_RULE_MODES,
   SWARM_NETWORK_MODES,
   SWARM_APPROVAL_TRIGGERS,
@@ -386,6 +388,8 @@ export type {
   SwarmAgentCheckpointPayload,
   SwarmAgentCheckpointPayloadEnvelope,
   SwarmAgentCheckpoint,
+  SwarmQaDecisionRecord,
+  SwarmQaDecisionInput,
   AssetImage,
   Project,
   ProjectCodebase,
@@ -748,6 +752,11 @@ export {
   getClosedIsolatedExecutionWorkspaceMessage,
   isClosedIsolatedExecutionWorkspace,
 } from "./execution-workspace-guards.js";
+
+export type {
+  SwarmQaDecision,
+  SwarmQaConfidence,
+} from "./constants.js";
 export {
   BUILT_IN_SWARM_AGENT_TEMPLATES,
   BUILT_IN_SWARM_TOOL_POLICIES,
@@ -810,6 +819,8 @@ export {
   updateAgentPermissionsSchema,
   swarmAgentTemplateRoleSchema,
   swarmAgentKillReasonSchema,
+  swarmQaDecisionSchema,
+  swarmQaConfidenceSchema,
   versionedConfigEnvelopeSchema,
   swarmArtifactRefSchema,
   swarmSkillRefSchema,
@@ -832,6 +843,7 @@ export {
   spawnRequestSchema,
   checkpointPayloadSchema,
   agentCheckpointPayloadEnvelopeSchema,
+  qaDecisionInputSchema,
   type CreateAgent,
   type CreateAgentHire,
   type UpdateAgent,
@@ -848,6 +860,7 @@ export {
   type ToolPolicyRevisionSpec,
   type SpawnRequest,
   type AgentCheckpointPayloadEnvelope,
+  type QaDecisionInput,
   createProjectSchema,
   updateProjectSchema,
   createProjectWorkspaceSchema,

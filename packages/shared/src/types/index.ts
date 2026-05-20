@@ -123,6 +123,8 @@ export type {
   SwarmAgentCheckpointPayload,
   SwarmAgentCheckpointPayloadEnvelope,
   SwarmAgentCheckpoint,
+  SwarmQaDecisionRecord,
+  SwarmQaDecisionInput,
 } from "./swarm.js";
 export type { AssetImage } from "./asset.js";
 export type { Project, ProjectCodebase, ProjectCodebaseOrigin, ProjectGoalRef, ProjectManagedByPlugin, ProjectWorkspace } from "./project.js";

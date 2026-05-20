@@ -142,6 +142,12 @@ export const SWARM_AGENT_KILL_REASONS = [
 ] as const;
 export type SwarmAgentKillReason = (typeof SWARM_AGENT_KILL_REASONS)[number];
 
+export const SWARM_QA_DECISIONS = ["accept", "reject"] as const;
+export type SwarmQaDecision = (typeof SWARM_QA_DECISIONS)[number];
+
+export const SWARM_QA_CONFIDENCE_LEVELS = ["high", "medium", "low"] as const;
+export type SwarmQaConfidence = (typeof SWARM_QA_CONFIDENCE_LEVELS)[number];
+
 export const SWARM_TOOL_RULE_MODES = ["allow", "deny", "approval_required"] as const;
 export type SwarmToolRuleMode = (typeof SWARM_TOOL_RULE_MODES)[number];
 
