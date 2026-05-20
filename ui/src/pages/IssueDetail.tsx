@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useNavigationType, useParams } from "@/
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api/client";
 import { issuesApi } from "../api/issues";
+import { swarmApi } from "../api/swarm";
 import { approvalsApi } from "../api/approvals";
 import { activityApi, type RunForIssue } from "../api/activity";
 import { heartbeatsApi, type ActiveRunForIssue, type LiveRunForIssue } from "../api/heartbeats";
@@ -75,6 +76,7 @@ import { IssueMonitorActivityCard } from "../components/IssueMonitorActivityCard
 import { IssueScheduledRetryCard } from "../components/IssueScheduledRetryCard";
 import { IssueProperties } from "../components/IssueProperties";
 import { IssueRunLedger } from "../components/IssueRunLedger";
+import { IssueSwarmSummaryPanel } from "../components/IssueSwarmSummaryPanel";
 import { IssueWorkspaceCard } from "../components/IssueWorkspaceCard";
 import type { MentionOption } from "../components/MarkdownEditor";
 import { ImageGalleryModal } from "../components/ImageGalleryModal";
@@ -1023,6 +1025,23 @@ function IssueDetailActivityTab({
     queryFn: () => issuesApi.getCostSummary(issueId),
     placeholderData: keepPreviousDataForSameQueryTail<Awaited<ReturnType<typeof issuesApi.getCostSummary>>>(issueId),
   });
+  const {
+    data: swarmSummary,
+    isLoading: swarmSummaryLoading,
+    error: swarmSummaryError,
+  } = useQuery({
+    queryKey: queryKeys.swarm.issueSummary(companyId, issue.id),
+    queryFn: () => swarmApi.getIssueSummary(companyId, issue.id),
+    placeholderData: keepPreviousDataForSameQueryTail<Awaited<ReturnType<typeof swarmApi.getIssueSummary>>>(
+      issue.id,
+    ),
+    refetchInterval: (query) => {
+      const status = query.state.data?.currentMainTeamRun?.teamRun.status;
+      return status && ["queued", "assembling", "running", "result_produced", "qa_pending"].includes(status)
+        ? 5000
+        : false;
+    },
+  });
   const initialLoading =
     (activityLoading && activity === undefined)
     || (linkedRunsLoading && linkedRuns === undefined);
@@ -1158,6 +1177,11 @@ function IssueDetailActivityTab({
           )}
         </div>
       )}
+      <IssueSwarmSummaryPanel
+        summary={swarmSummary ?? null}
+        isLoading={swarmSummaryLoading && swarmSummary === undefined}
+        error={swarmSummaryError instanceof Error ? swarmSummaryError : null}
+      />
       <div className="mb-3">
         <IssueRunLedger
           issueId={issueId}

@@ -70,6 +70,28 @@ export const queryKeys = {
     activeRun: (issueId: string) => ["issues", "active-run", issueId] as const,
     workProducts: (issueId: string) => ["issues", "work-products", issueId] as const,
   },
+  swarm: {
+    templates: (companyId: string) => ["swarm", companyId, "templates"] as const,
+    teamRuns: (
+      companyId: string,
+      filters: { issueId?: string; kind?: string; status?: string; limit?: number } = {},
+    ) =>
+      [
+        "swarm",
+        companyId,
+        "team-runs",
+        filters.issueId ?? "__all-issues__",
+        filters.kind ?? "__all-kinds__",
+        filters.status ?? "__all-statuses__",
+        filters.limit ?? "__default-limit__",
+      ] as const,
+    teamRunDetail: (companyId: string, teamRunId: string) =>
+      ["swarm", companyId, "team-runs", teamRunId] as const,
+    agentInstanceDetail: (companyId: string, agentInstanceId: string) =>
+      ["swarm", companyId, "agent-instances", agentInstanceId] as const,
+    issueSummary: (companyId: string, issueId: string) =>
+      ["swarm", companyId, "issues", "summary", issueId] as const,
+  },
   routines: {
     list: (companyId: string, filters?: { projectId?: string | null }) =>
       ["routines", companyId, filters?.projectId ?? "__all-projects__"] as const,

@@ -34,6 +34,10 @@ const mockActivityApi = vi.hoisted(() => ({
   runsForIssue: vi.fn(),
 }));
 
+const mockSwarmApi = vi.hoisted(() => ({
+  getIssueSummary: vi.fn(),
+}));
+
 const mockHeartbeatsApi = vi.hoisted(() => ({
   liveRunsForIssue: vi.fn(),
   activeRunForIssue: vi.fn(),
@@ -62,6 +66,12 @@ const mockInstanceSettingsApi = vi.hoisted(() => ({
 }));
 
 const mockNavigate = vi.hoisted(() => vi.fn());
+const mockLocation = vi.hoisted(() => ({
+  pathname: "/issues/PAP-1",
+  search: "",
+  hash: "",
+  state: null as unknown,
+}));
 const mockOpenPanel = vi.hoisted(() => vi.fn());
 const mockClosePanel = vi.hoisted(() => vi.fn());
 const mockSetBreadcrumbs = vi.hoisted(() => vi.fn());
@@ -76,6 +86,10 @@ vi.mock("../api/issues", () => ({
 
 vi.mock("../api/activity", () => ({
   activityApi: mockActivityApi,
+}));
+
+vi.mock("../api/swarm", () => ({
+  swarmApi: mockSwarmApi,
 }));
 
 vi.mock("../api/heartbeats", () => ({
@@ -128,7 +142,7 @@ vi.mock("@/lib/router", () => ({
   } & AnchorHTMLAttributes<HTMLAnchorElement>) => (
     <a href={to} {...props}>{children}</a>
   ),
-  useLocation: () => ({ pathname: "/issues/PAP-1", search: "", hash: "", state: null }),
+  useLocation: () => mockLocation,
   useNavigate: () => mockNavigate,
   useNavigationType: () => "PUSH",
   useParams: () => ({ issueId: "PAP-1" }),
@@ -795,6 +809,10 @@ describe("IssueDetail", () => {
     });
     consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    mockLocation.pathname = "/issues/PAP-1";
+    mockLocation.search = "";
+    mockLocation.hash = "";
+    mockLocation.state = null;
 
     mockIssuesApi.list.mockResolvedValue([]);
     mockIssuesApi.listComments.mockResolvedValue([]);
@@ -805,6 +823,12 @@ describe("IssueDetail", () => {
     mockIssuesApi.listTreeHolds.mockResolvedValue([]);
     mockActivityApi.forIssue.mockResolvedValue([]);
     mockActivityApi.runsForIssue.mockResolvedValue([]);
+    mockSwarmApi.getIssueSummary.mockResolvedValue({
+      issueId: "issue-1",
+      currentMainTeamRun: null,
+      teamRuns: [],
+      qaDecisions: [],
+    });
     mockHeartbeatsApi.liveRunsForIssue.mockResolvedValue([]);
     mockHeartbeatsApi.activeRunForIssue.mockResolvedValue(null);
     mockAgentsApi.list.mockResolvedValue([]);
@@ -856,6 +880,56 @@ describe("IssueDetail", () => {
     expect(container.textContent).toContain("Issue detail smoke");
     expect(container.textContent).toContain("Chat thread");
     expect(consoleErrorSpy).not.toHaveBeenCalled();
+  });
+
+  it("loads issue swarm summary from the resolved issue id in the activity tab", async () => {
+    mockIssuesApi.get.mockResolvedValue(createIssue());
+    mockLocation.hash = "#document-continuation-summary";
+    mockSwarmApi.getIssueSummary.mockResolvedValue({
+      issueId: "issue-1",
+      currentMainTeamRun: {
+        teamRun: {
+          id: "team-run-1",
+          companyId: "company-1",
+          issueId: "issue-1",
+          kind: "main",
+          attempt: 1,
+          status: "running",
+          orchestratorTemplateId: "template-orchestrator",
+          orchestratorTemplateRevisionId: "template-revision-1",
+          orchestratorInstanceId: null,
+          inputArtifactRefs: [],
+          outputArtifactRefs: [],
+          qaFeedbackRef: null,
+          supersedesTeamRunId: null,
+          reviewedTeamRunId: null,
+        },
+        createdAt: "2026-05-20T00:00:00.000Z",
+        updatedAt: "2026-05-20T00:05:00.000Z",
+        orchestratorInstance: null,
+        agentCounts: { total: 2, byStatus: { running: 1, completed: 1 } },
+        qaDecision: null,
+      },
+      teamRuns: [],
+      qaDecisions: [],
+    });
+
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <IssueDetail />
+        </QueryClientProvider>,
+      );
+    });
+    await flushReact();
+
+    await flushReact();
+    await flushReact();
+
+    expect(mockSwarmApi.getIssueSummary).toHaveBeenCalledWith("company-1", "issue-1");
+    expect(mockSwarmApi.getIssueSummary).not.toHaveBeenCalledWith("company-1", "PAP-1");
+    expect(container.textContent).toContain("Swarm");
+    expect(container.textContent).toContain("2 agents");
   });
 
   it("renders sibling previous and next navigation at the chat footer", async () => {
