@@ -177,9 +177,10 @@ Validation:
 - sandbox cleanup runs on completion/kill
 - denied filesystem/network/secret access is enforced or blocked
 
-## 11. Phase 9: End-to-End Verification
+## 11. Phase 9A: Control-Plane End-to-End Verification
 
-Goal: prove the lifecycle.
+Goal: prove the swarm control-plane lifecycle without requiring Sandbox
+integration.
 
 Required scenarios:
 
@@ -190,7 +191,29 @@ Required scenarios:
 - policy rejection path
 - company-scope denial path
 
-## 12. Suggested First PR Cut
+Validation:
+
+- lifecycle services can be composed into a closed state machine
+- retry creates exactly one second main TeamRun
+- second QA rejection does not create attempt 3
+- checkpoint rebuild creates a replacement AgentInstance and preserves old history
+- parent policy rejection blocks disallowed worker spawn before execution
+- cross-company TeamRun creation is denied before records are created
+
+## 12. Phase 9B: Runtime End-to-End Verification
+
+Goal: prove the same lifecycle against real Sandbox execution after Phase 8.
+
+Required scenarios:
+
+- happy path with adapter execution against ResolvedAgentSpec
+- retry path with QA feedback artifacts consumed by the retry TeamRun
+- escalation path with operator-visible QA reasons
+- kill/rebuild path that terminates Sandbox execution and resumes from checkpoint
+- policy rejection path with filesystem/network/secret enforcement
+- company-scope denial path
+
+## 13. Suggested First PR Cut
 
 The first PR should not try to execute agents.
 
